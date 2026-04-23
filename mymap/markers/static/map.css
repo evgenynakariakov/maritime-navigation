@@ -1,0 +1,111 @@
+/* Общие стили */
+html, body {
+    height: 100%;
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f0f4f8; /* Светло-сине-серый фон */
+}
+
+/* Шапка */
+#header {
+    background-color: #5078a0; /* Сине-серый */
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+/* Карта */
+#map {
+    height: 600px;
+    width: 70%;
+    float: left;
+    margin: 15px;
+    border-radius: 8px;
+    border: 2px solid #b0c4de;
+}
+
+/* Информация и панель расчета */
+#info, #shipment {
+    position: absolute;
+    top: 80px;
+    right: 15px;
+    width: 300px;
+    padding: 15px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Расположение панелей */
+#shipment {
+    top: 400px;
+}
+
+/* Заголовки в блоках */
+#info h4, #shipment h4 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    color: #333;
+}
+
+/* Стили для форм */
+select, input, button {
+    width: 100%;
+    margin: 10px 0;
+    padding: 10px;
+    border: 1px solid #b0c4de;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+button {
+    background-color: #5078a0;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #3a5f82;
+}
+ #shipment label {
+        display: block;
+        margin-top: 10px;
+      }
+      #shipment select, #shipment input {
+        width: 100%;
+        padding: 5px;
+        margin-top: 5px;
+        box-sizing: border-box;
+      }
+      #shipment button {
+        margin-top: 15px;
+        padding: 10px;
+        width: 100%;
+        background-color: #4CAF50;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+      #shipment button:hover {
+        background-color: #45a049;
+      }
+      #shipment_result {
+        margin-top: 15px;
+      }
+ .module {
+    background-color: #f0f4f8 !important;
+    border: 1px solid #b0c4de !important;
+    padding: 15px !important;
+    border-radius: 8px !important;
+}
+
+button, input, select {
+    font-family: Arial, sans-serif !important;
+    background-color: #5078a0 !important;
+    color: white !important;
+    border: none !important;
+    padding: 8px 12px !important;
+}

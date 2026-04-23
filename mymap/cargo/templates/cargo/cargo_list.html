@@ -1,0 +1,318 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Список грузов{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cargo-page h1 {
+    color: #305080;
+    margin-bottom: 20px;
+  }
+
+  .cargo-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .add-button {
+    background-color: #305080;
+    color: white;
+    padding: 10px 16px;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: background-color 0.2s ease;
+  }
+
+  .add-button:hover {
+    background-color: #3f5c99;
+  }
+
+  /* Форма фильтра */
+  .filter-form {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 30px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: center;
+  }
+
+  .filter-form label {
+    font-weight: bold;
+    color: #444;
+    flex: 1 0 120px;
+    margin-bottom: 0;
+  }
+
+  .filter-form input,
+  .filter-form select {
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    flex: 1 0 200px;
+  }
+
+  .filter-form button {
+    padding: 8px 14px;
+    background-color: #305080;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    flex: 1 0 auto;
+  }
+
+  .filter-form button:hover {
+    background-color: #3f5c99;
+  }
+
+  /* Таблица */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  }
+
+  table thead {
+    background-color: #eaf2fb;
+    color: #305080;
+  }
+
+  table th, table td {
+    padding: 12px;
+    border: 1px solid #ccc;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  table tbody tr:hover {
+    background-color: #f4f8ff;
+  }
+
+  .toggle-btn {
+    background-color: transparent;
+    border: none;
+    color: #305080;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .toggle-btn:hover {
+    color: #3f5c99;
+  }
+
+  /* Выпадающая строка */
+  .extra-row {
+    background: #f6f8fc;
+    display: none;
+  }
+
+  .extra-content {
+    padding: 16px 24px;
+    font-size: 14px;
+    color: #333;
+    line-height: 1.6;
+    background: linear-gradient(to right, #f9fbff, #f1f5fa);
+    border-top: 1px solid #dde4f0;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .extra-content p {
+    margin: 6px 0;
+  }
+
+  .extra-content strong {
+    color: #1a3e73;
+    display: inline-block;
+    min-width: 130px;
+  }
+
+  .extra-content em {
+    color: #666;
+  }
+
+  /* Редактируемые поля */
+  .editable-input {
+    padding: 6px;
+    width: 100%;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+
+  .save-btn {
+    margin-top: 8px;
+    background-color: #2d7b2d;
+    color: white;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .save-btn:hover {
+    background-color: #3c9a3c;
+  }
+
+  @media (max-width: 768px) {
+    .filter-form {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .filter-form label,
+    .filter-form input,
+    .filter-form select,
+    .filter-form button {
+      flex: 1 0 100%;
+    }
+
+    .cargo-actions {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cargo-page">
+  <div class="cargo-actions">
+    <h1>Список грузов</h1>
+    <a href="{% url 'cargo:cargo_create' %}" class="add-button">+ Добавить груз</a>
+  </div>
+
+  <form method="get" class="filter-form">
+    <label>Поиск по названию:</label>
+    <input type="text" name="search_name" value="{{ search_name }}">
+
+    <label>Тип:</label>
+    <select name="search_type">
+      <option value="ANY">-- Все типы --</option>
+      <option value="CONTAINER" {% if search_type == 'CONTAINER' %}selected{% endif %}>Контейнер</option>
+      <option value="LIQUID" {% if search_type == 'LIQUID' %}selected{% endif %}>Наливной</option>
+      <option value="BULK" {% if search_type == 'BULK' %}selected{% endif %}>Насыпной</option>
+      <option value="VEHICLE" {% if search_type == 'VEHICLE' %}selected{% endif %}>Транспорт</option>
+      <option value="OTHER" {% if search_type == 'OTHER' %}selected{% endif %}>Прочее</option>
+    </select>
+
+    <label>Срочность:</label>
+    <select name="search_urgency">
+      <option value="ANY">-- Любая --</option>
+      <option value="STANDARD" {% if search_urgency == 'STANDARD' %}selected{% endif %}>Стандартная</option>
+      <option value="EXPRESS" {% if search_urgency == 'EXPRESS' %}selected{% endif %}>Экспресс</option>
+      <option value="CRITICAL" {% if search_urgency == 'CRITICAL' %}selected{% endif %}>Критическая</option>
+    </select>
+
+    <label>Сортировать по:</label>
+    <select name="sort_field">
+      <option value="">--</option>
+      <option value="name" {% if current_sort_field == 'name' %}selected{% endif %}>Название</option>
+      <option value="weight" {% if current_sort_field == 'weight' %}selected{% endif %}>Вес</option>
+      <option value="urgency" {% if current_sort_field == 'urgency' %}selected{% endif %}>Срочность</option>
+      <option value="created_at" {% if current_sort_field == 'created_at' %}selected{% endif %}>Дата</option>
+    </select>
+
+    <select name="sort_order">
+      <option value="asc" {% if current_sort_order == 'asc' %}selected{% endif %}>↑ По возрастанию</option>
+      <option value="desc" {% if current_sort_order == 'desc' %}selected{% endif %}>↓ По убыванию</option>
+    </select>
+
+    <button type="submit">Поиск</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th></th>
+        <th>ID</th>
+        <th>Название</th>
+        <th>Тип</th>
+        <th>Срочность</th>
+        <th>Рейс</th>
+        <th>Отправление</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cargo in cargo_list %}
+      <tr class="main-row" data-toggle-id="extra-{{ cargo.id }}">
+        <td>
+          <button class="toggle-btn" onclick="toggleExtra(event, '{{ cargo.id }}')">▼</button>
+        </td>
+        <td>{{ cargo.id }}</td>
+        <td>{{ cargo.name }}</td>
+        <td>{{ cargo.get_cargo_type_display }}</td>
+        <td>{{ cargo.get_urgency_display }}</td>
+        <td>
+          {% if cargo.voyage %}
+            Рейс #{{ cargo.voyage.id }}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+        <td>
+          {% if cargo.departure_datetime %}
+            {{ cargo.departure_datetime|date:"d.m.Y H:i" }}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+      <tr class="extra-row" id="extra-{{ cargo.id }}">
+        <td colspan="7">
+          <div class="extra-content">
+            {% if cargo.description %}
+              <p><strong>Описание:</strong> {{ cargo.description }}</p>
+            {% endif %}
+            <p><strong>Вес:</strong> {{ cargo.weight }} т</p>
+            <p><strong>Габариты:</strong> {{ cargo.length }} x {{ cargo.width }} x {{ cargo.height }} м</p>
+
+            {% if cargo.voyage %}
+              <p><strong>Корабль:</strong> {{ cargo.voyage.ship.name }}</p>
+              <p><strong>Маршрут:</strong> #{{ cargo.voyage.route.id }}</p>
+            {% endif %}
+
+            <p><strong>Порт отправления:</strong> {{ cargo.origin_port.name }}</p>
+            <p><strong>Порт прибытия:</strong> {{ cargo.destination_port.name }}</p>
+            <p><strong>Время отправления:</strong> {{ cargo.departure_datetime|date:"d.m.Y H:i" }}</p>
+            <p><strong>Время прибытия:</strong> {{ cargo.arrival_datetime|date:"d.m.Y H:i" }}</p>
+
+            {% if cargo.departure_datetime and cargo.arrival_datetime %}
+              <p><strong>Время в пути:</strong> {{ cargo.duration_text }}</p>
+            {% endif %}
+
+            <p><strong>Создан:</strong> {{ cargo.created_at|date:"d.m.Y H:i" }}</p>
+            <p><strong>Обновлён:</strong> {{ cargo.updated_at|date:"d.m.Y H:i" }}</p>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleExtra(event, id) {
+    event.preventDefault();
+    const row = document.getElementById(`extra-${id}`);
+    const button = event.currentTarget;
+    const isVisible = row.style.display === 'table-row';
+    row.style.display = isVisible ? 'none' : 'table-row';
+    button.textContent = isVisible ? '▼' : '▲';
+  }
+</script>
+{% endblock %}

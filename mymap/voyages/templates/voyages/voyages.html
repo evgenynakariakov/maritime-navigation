@@ -1,0 +1,232 @@
+
+
+{% extends "core/base.html" %}
+
+{% load static %}
+
+{% block title %}Рейсы судов{% endblock %}
+
+{% block extra_css %}
+<style>
+  .form-panel, .table-panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+
+  .form-panel h2, .table-panel h3 {
+    color: #305080;
+    margin-bottom: 20px;
+  }
+
+  .form-group {
+    margin-bottom: 15px;
+  }
+
+  .form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+
+  .form-group input,
+  .form-group select {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+    border-radius: 8px;
+    border: 1px solid #bbb;
+  }
+
+  .form-group input[disabled] {
+    background: #f4f4f4;
+  }
+
+  button[type="submit"] {
+    background-color: #305080;
+    color: white;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  button[type="submit"]:hover {
+    background-color: #3f5c99;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 14px;
+  }
+
+  th, td {
+    padding: 12px;
+    border: 1px solid #ccc;
+    text-align: left;
+  }
+
+  th {
+    background-color: #eaf2fb;
+    color: #305080;
+  }
+
+  .no-voyages {
+    text-align: center;
+    padding: 30px;
+    color: #888;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="form-panel">
+  <h2>Создание рейса</h2>
+  <form id="voyageForm">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="start_time">Начало рейса:</label>
+      <input type="datetime-local" id="start_time" name="start_time" required>
+    </div>
+
+    <div class="form-group">
+      <label for="routeSelect">Маршрут:</label>
+      <select id="routeSelect" required>
+        <option value="">-- Выберите маршрут --</option>
+        {% for route in routes %}
+          <option value="{{ route.id }}" data-distance="{{ route.distance_km }}">Маршрут #{{ route.id }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="shipSelect">Корабль:</label>
+      <select id="shipSelect" required>
+        <option value="">-- Выберите корабль --</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="arrivalTime">Ожидаемое время прибытия:</label>
+      <input type="text" id="arrivalTime" disabled>
+    </div>
+
+    <button type="submit">Создать рейс</button>
+  </form>
+</div>
+
+<div class="table-panel">
+  <h3>Существующие рейсы</h3>
+  {% if voyages %}
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Маршрут</th>
+          <th>Корабль</th>
+          <th>Начало</th>
+          <th>Прибытие</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for voyage in voyages %}
+          <tr>
+            <td>{{ voyage.id }}</td>
+            <td>{{ voyage.route.id }}</td>
+            <td>{{ voyage.ship.name }}</td>
+            <td>{{ voyage.start_time|date:"Y-m-d H:i" }}</td>
+            <td>{{ voyage.arrival_time|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="no-voyages">Нет созданных рейсов</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const shipsByRoute = {{ ships_by_route_json|safe }};
+
+  function calculateArrivalTime() {
+    const routeSelect = document.getElementById("routeSelect");
+    const shipSelect = document.getElementById("shipSelect");
+    const startTimeInput = document.getElementById("start_time");
+
+    const distance = parseFloat(routeSelect.selectedOptions[0]?.dataset?.distance || 0);
+    const speed = parseFloat(shipSelect.selectedOptions[0]?.dataset?.speed || 0);
+    const startTime = new Date(startTimeInput.value);
+
+    if (!distance || !speed || isNaN(startTime.getTime())) {
+      document.getElementById("arrivalTime").value = "—";
+      return;
+    }
+
+    const durationHours = distance / speed;
+    const arrival = new Date(startTime.getTime() + durationHours * 3600 * 1000);
+
+    const formatted = arrival.toLocaleString("ru-RU", {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+
+    document.getElementById("arrivalTime").value = formatted;
+  }
+
+  document.getElementById("routeSelect").addEventListener("change", function () {
+    const routeId = this.value;
+    const shipSelect = document.getElementById("shipSelect");
+    shipSelect.innerHTML = '<option value="">-- Выберите корабль --</option>';
+
+    if (shipsByRoute[routeId]) {
+      shipsByRoute[routeId].forEach(([id, name, speed]) => {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.dataset.speed = speed;
+        opt.textContent = name;
+        shipSelect.appendChild(opt);
+      });
+    }
+
+    calculateArrivalTime();
+  });
+
+  document.getElementById("shipSelect").addEventListener("change", calculateArrivalTime);
+  document.getElementById("start_time").addEventListener("input", calculateArrivalTime);
+
+  document.getElementById("voyageForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const data = {
+      start_time: document.getElementById("start_time").value,
+      route_id: document.getElementById("routeSelect").value,
+      ship_id: document.getElementById("shipSelect").value,
+    };
+
+    const res = await fetch("{% url 'voyages:create_voyage' %}", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": "{{ csrf_token }}"
+      },
+      body: JSON.stringify(data)
+    });
+
+    const result = await res.json();
+    if (result.status === "ok") {
+      alert("Рейс создан");
+      location.reload();
+    } else {
+      alert("Ошибка: " + result.message);
+    }
+  });
+</script>
+{% endblock %}

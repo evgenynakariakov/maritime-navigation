@@ -1,0 +1,431 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Маршруты судов{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'leaflet.css' %}">
+<style>
+  .map-container {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 30px;
+    align-items: stretch;
+  }
+  #map {
+    flex: 2;
+    min-height: 600px;
+    width: 100%;
+    border: 2px solid #ccc;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .right-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  }
+  .panel h3 {
+    margin-bottom: 10px;
+    font-size: 18px;
+    color: #305080;
+  }
+  select, button {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border: 1px solid #bbb;
+    font-size: 14px;
+  }
+  button {
+    background-color: #305080;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+  }
+  button:hover {
+    background-color: #3f5c99;
+  }
+  .route-item {
+    padding: 10px;
+    background: #f1f6ff;
+    border: 1px solid #ccd;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  .route-item.active {
+    border-color: #305080;
+    background: #e5efff;
+  }
+  #routeList {
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .inline-select {
+    width: 100%;
+    margin-top: 5px;
+  }
+  .wide-panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+    margin-top: 40px;
+  }
+  .ship-table-scroll {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    margin-top: 15px;
+  }
+  #shipStatusTable {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  #shipStatusTable th, #shipStatusTable td {
+    border: 1px solid #ccc;
+    padding: 10px;
+  }
+  #shipStatusTable th {
+    background-color: #eaf2fb;
+    color: #305080;
+  }
+  #shipSearch {
+    padding: 8px;
+    width: 100%;
+    margin-top: 10px;
+    border-radius: 6px;
+    border: 1px solid #bbb;
+  }
+    .checkbox-list {
+    max-height: 90px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    padding: 5px;
+    border-radius: 6px;
+    background: #f9f9f9;
+  }
+  .checkbox-list {
+  max-height: 90px;
+  overflow-y: auto;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 5px;
+  background: #f9f9f9;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<h2 style="margin-bottom: 20px;">Маршруты и управление судами</h2>
+
+<div class="map-container">
+  <div id="map"></div>
+
+  <div class="right-panel">
+    <div class="panel">
+      <h3>Создать маршрут</h3>
+      <select id="shipSelect">
+        <option value="">-- Без назначения корабля --</option>
+        {% for ship in ships %}
+          <option value="{{ ship.id }}">{{ ship.name }}</option>
+        {% endfor %}
+      </select>
+      <button onclick="saveRoute()">Сохранить маршрут</button>
+      <button onclick="clearMap()">Очистить карту</button>
+    </div>
+
+    <div class="panel">
+      <h3>Редактировать маршруты</h3>
+      <div id="routeList">Загрузка маршрутов...</div>
+    </div>
+  </div>
+</div>
+
+<div class="wide-panel">
+  <h3>Параметры судов</h3>
+  <input type="text" id="shipSearch" placeholder="Поиск по имени судна...">
+  <div class="ship-table-scroll">
+    <table id="shipStatusTable">
+      <thead>
+        <tr>
+          <th>Название</th>
+          <th>Статус</th>
+          <th>Порт</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'leaflet-srcc.js' %}"></script>
+<script>
+  const map = L.map("map").setView([55.75, 37.61], 4);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+  window.addEventListener("resize", () => map.invalidateSize());
+
+
+  setTimeout(() => map.invalidateSize(), 300);
+  let fullRoute = []; // основной маршрут
+  let tempPolyline = null;
+  let tempMarkers = [];
+  let allPorts = {};
+  let allShips = {};
+
+  async function loadPorts() {
+    const res = await fetch("/api/ports/");
+    const data = await res.json();
+
+    data.features.forEach(p => {
+      allPorts[p.id] = p.properties.name;
+    });
+
+    L.geoJSON(data, {
+      pointToLayer: (feature, latlng) => L.circleMarker(latlng, { radius: 5, color: 'navy', fillOpacity: 0.8 }),
+      onEachFeature: (feature, layer) => {
+        layer.bindPopup(feature.properties.name);
+        layer.on("click", async () => {
+          fullRoute.push({ type: 'port', value: feature.id });
+          const latlng = layer.getLatLng();
+          const marker = L.circleMarker(latlng, { radius: 5, color: 'red' }).addTo(map);
+          tempMarkers.push(marker);
+          await redrawLine();
+        });
+      }
+    }).addTo(map);
+
+    await loadShipStatus();
+  }
+
+  // Добавляем произвольную точку
+  map.on("click", function (e) {
+    const { lat, lng } = e.latlng;
+    fullRoute.push({ type: 'point', value: [lng, lat] });
+    const marker = L.circleMarker([lat, lng], { radius: 5, color: 'teal' }).addTo(map);
+    tempMarkers.push(marker);
+    redrawLine();
+  });
+
+  async function redrawLine() {
+    if (tempPolyline) {
+      map.removeLayer(tempPolyline);
+      tempPolyline = null;
+    }
+
+    const coords = [];
+
+    for (const step of fullRoute) {
+      if (step.type === "port") {
+        const res = await fetch(`/api/ports/${step.value}/`);
+        const port = await res.json();
+        coords.push([port.geometry.coordinates[1], port.geometry.coordinates[0]]);
+      } else if (step.type === "point") {
+        coords.push([step.value[1], step.value[0]]);
+      }
+    }
+
+    if (coords.length >= 2) {
+      tempPolyline = L.polyline(coords, { color: 'blue' }).addTo(map);
+    }
+  }
+
+  function clearMap() {
+    if (tempPolyline) map.removeLayer(tempPolyline);
+    tempMarkers.forEach(marker => map.removeLayer(marker));
+    tempMarkers = [];
+    fullRoute = [];
+    document.querySelectorAll('.route-item').forEach(el => el.classList.remove('active'));
+  }
+
+  function saveRoute() {
+    const shipId = document.getElementById('shipSelect').value || null;
+
+    if (fullRoute.length === 0) {
+      alert("Нужно добавить хотя бы одну точку");
+      return;
+    }
+
+    fetch("{% url 'markers:save_ship_route' %}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ship_id: shipId,
+        port_ids: fullRoute,
+        name: "Маршрут от пользователя"
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        alert("Маршрут сохранён!");
+        clearMap();
+        loadRoutes();
+      } else {
+        alert("Ошибка: " + data.message);
+      }
+    });
+  }
+
+  async function loadRoutes() {
+  const routeDiv = document.getElementById("routeList");
+  routeDiv.innerHTML = "Загрузка...";
+
+  const [routesRes, shipsRes] = await Promise.all([
+    fetch("/markers/api/shiproutes/"),
+    fetch("/api/markers/")
+  ]);
+
+  const routes = await routesRes.json();
+  const shipsData = await shipsRes.json();
+
+  allShips = {};
+  shipsData.features.forEach(ship => {
+    allShips[ship.id] = ship.properties.name;
+  });
+
+  routeDiv.innerHTML = "";
+
+  routes.forEach(route => {
+    const div = document.createElement("div");
+    div.className = "route-item";
+    div.setAttribute("data-route-id", route.id);
+
+    const portNames = route.route_ports.map(p =>
+      p.type === "port" ? allPorts[p.value] || `[id: ${p.value}]` : "[точка]"
+    ).join(" → ");
+
+    div.innerHTML = `<strong>Маршрут #${route.id}</strong><br>Порты: ${portNames}`;
+
+const checklist = document.createElement("div");
+checklist.className = "checkbox-list"; // CSS для прокрутки
+
+for (const [id, name] of Object.entries(allShips)) {
+  const checkboxId = `route-${route.id}-ship-${id}`;
+  const label = document.createElement("label");
+  label.setAttribute("for", checkboxId);
+  label.style.display = "block";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.id = checkboxId;
+  checkbox.value = id;
+  checkbox.checked = route.ship_ids.includes(parseInt(id)); // корректная проверка
+
+  checkbox.addEventListener("change", function () {
+    fetch(`/markers/api/shiproutes/${route.id}/toggle_ship/`, {
+      method: "POST",
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ship_id: id, assigned: this.checked })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status !== 'ok') alert("Ошибка при назначении корабля");
+    });
+  });
+
+  label.appendChild(checkbox);
+  label.append(" " + name);
+  checklist.appendChild(label);
+}
+
+    div.appendChild(checklist);
+
+    div.addEventListener("click", async () => {
+      document.querySelectorAll('.route-item').forEach(el => el.classList.remove('active'));
+      div.classList.add('active');
+
+      if (tempPolyline) {
+        map.removeLayer(tempPolyline);
+        tempPolyline = null;
+      }
+
+      const coords = [];
+      for (const item of route.route_ports) {
+        if (item.type === "port") {
+          const res = await fetch(`/api/ports/${item.value}/`);
+          const port = await res.json();
+          coords.push([port.geometry.coordinates[1], port.geometry.coordinates[0]]);
+        } else if (item.type === "point") {
+          coords.push([item.value[1], item.value[0]]);
+        }
+      }
+
+      if (coords.length >= 2) {
+        tempPolyline = L.polyline(coords, { color: 'green' }).addTo(map);
+        map.fitBounds(tempPolyline.getBounds());
+      }
+    });
+
+    routeDiv.appendChild(div);
+  });
+}
+
+  async function loadShipStatus() {
+    const res = await fetch("/api/markers/");
+    const data = await res.json();
+    const tableBody = document.querySelector("#shipStatusTable tbody");
+    tableBody.innerHTML = "";
+
+    data.features.forEach(ship => {
+      const row = document.createElement("tr");
+      const id = ship.id;
+      const name = ship.properties.name;
+      const status = ship.properties.status || "idle";
+      const port = ship.properties.current_port;
+
+      row.innerHTML = `
+        <td>${name}</td>
+        <td>
+          <select onchange="updateShip(${id}, this.value, null)">
+            <option value="idle" ${status === "idle" ? "selected" : ""}>Ожидает</option>
+            <option value="loading" ${status === "loading" ? "selected" : ""}>Погрузка</option>
+            <option value="unloading" ${status === "unloading" ? "selected" : ""}>Разгрузка</option>
+            <option value="en_route" ${status === "en_route" ? "selected" : ""}>В пути</option>
+          </select>
+        </td>
+        <td>
+          <select onchange="updateShip(${id}, null, this.value)">
+            <option value="">--</option>
+            ${Object.entries(allPorts).map(([pid, pname]) =>
+              `<option value="${pid}" ${pid == port ? "selected" : ""}>${pname}</option>`).join("")}
+          </select>
+        </td>`;
+      tableBody.appendChild(row);
+    });
+  }
+
+  function updateShip(id, status, port) {
+    fetch(`/markers/api/update_ship/${id}/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: status, current_port: port })
+    }).then(res => res.json())
+      .then(data => {
+        if (data.status !== 'ok') alert("Ошибка обновления судна");
+        else loadShipStatus();
+      });
+  }
+
+  document.getElementById("shipSearch").addEventListener("input", function () {
+    const val = this.value.toLowerCase();
+    document.querySelectorAll("#shipStatusTable tbody tr").forEach(row => {
+      row.style.display = row.children[0].innerText.toLowerCase().includes(val) ? "" : "none";
+    });
+  });
+
+  loadPorts();
+  loadRoutes();
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'map.css' %}">
+{% endblock %}
+
+{% block title %}Система навигации{% endblock %}

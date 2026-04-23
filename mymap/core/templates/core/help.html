@@ -1,0 +1,100 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Помощь и инструкция{% endblock %}
+
+{% block extra_css %}
+<style>
+  .help-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 30px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.05);
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  .help-container h1, .help-container h2, .help-container h3 {
+    color: #305080;
+    margin-top: 30px;
+  }
+
+  .help-container h1 {
+    font-size: 28px;
+    margin-bottom: 10px;
+  }
+
+  .help-container h2 {
+    font-size: 22px;
+    margin-top: 25px;
+  }
+
+  .help-container ul {
+    margin-left: 20px;
+    list-style: disc;
+  }
+
+  .help-container p {
+    margin-bottom: 10px;
+  }
+
+  .help-container code {
+    background: #eef;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+  }
+
+  .help-container .note {
+    background: #f1f5fb;
+    border-left: 4px solid #305080;
+    padding: 10px 15px;
+    margin-top: 20px;
+    border-radius: 6px;
+    font-style: italic;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="help-container">
+  <h1>Инструкция по использованию системы</h1>
+
+  <p>Добро пожаловать в Систему мониторинга и маршрутизации морских грузоперевозок! Ниже описано, как пользоваться основными функциями.</p>
+
+  <h2>1. Главная страница</h2>
+  <p>С главной страницы вы можете перейти к основным функциям: управление судами, маршруты, грузы и карта.</p>
+
+  <h2>2. Управление судами и маршруты</h2>
+  <ul>
+    <li>Перейдите в раздел <strong>«Маршруты и суда»</strong>.</li>
+    <li>На карте выберите порты и дополнительные точки для построения маршрута.</li>
+    <li>Сохраните маршрут и при необходимости привяжите к нему судно.</li>
+    <li>Вы также можете отслеживать текущее состояние судов и менять их порт прибытия.</li>
+  </ul>
+
+  <h2>3. Создание рейсов</h2>
+  <ul>
+    <li>Перейдите в раздел <strong>«Рейсы»</strong>.</li>
+    <li>Выберите маршрут, судно и дату начала.</li>
+    <li>Система рассчитает время прибытия автоматически на основе расстояния и скорости судна.</li>
+    <li>Нажмите <em>«Создать рейс»</em> — он отобразится в списке ниже.</li>
+  </ul>
+
+  <h2>4. Грузы</h2>
+  <ul>
+    <li>В разделе <strong>«Грузы»</strong> можно просматривать и фильтровать все грузы.</li>
+    <li>Для добавления нажмите кнопку <strong>«+ Добавить груз»</strong>.</li>
+    <li>Выберите порты на карте, дату отправки и подходящий рейс.</li>
+    <li>Система автоматически рассчитает дату прибытия и длительность доставки.</li>
+  </ul>
+
+  <h2>5. Советы</h2>
+  <div class="note">
+    Не забывайте указывать крейсерскую скорость судна — она влияет на расчёт времени маршрута.
+    Также маршруты можно использовать повторно для разных судов.
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Markers Map</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="{% static 'map.css' %}"
+    />
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="{% static 'leaflet.css' %}"
+      crossorigin=""
+    />
+    <script
+      src="{% static 'leaflet-srcc.js' %}"
+      crossorigin=""
+    ></script>
+
+  </head>
+  <body>
+    <div id="header">Система навигации</div>
+    <div id="map"></div>
+    <div id="info">
+      <h4>Информация</h4>
+      <p>Нажмите на маркер для подробностей.</p>
+    </div>
+    <div id="shipment">
+      <h4>Расчёт рейсов</h4>
+      <label for="loading_port">Порт загрузки:</label>
+      <select id="loading_port"></select>
+      <label for="unloading_port">Порт разгрузки:</label>
+      <select id="unloading_port"></select>
+      <label for="ships">Выберите корабли:</label>
+      <div id="ships" class="checkbox-group"></div>
+      <label for="total_weight">Общий вес груза (тонны):</label>
+      <input type="number" id="total_weight" />
+      <button id="calculate">Рассчитать</button>
+      <div id="shipment_result"></div>
+    </div>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script
+      src="{% static 'map.js' %}"
+      defer
+    >
+
+    </script>
+    <script>
+            <div id="map" style="width: 70%; float: left;"></div>
+    <div id="info">Нажмите на Маркер</div>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="{% static 'map.js' %}" defer></script>
+<script>
+$(document).ready(function () {
+    $('#calculate').on('click', function () {
+        const loadingPort = $('#loading_port').val();
+        const unloadingPort = $('#unloading_port').val();
+        const selectedShips = $('#ships input:checked').map(function() { return this.value; }).get();
+        const totalWeight = $('#total_weight').val();
+
+        if (!loadingPort || !unloadingPort || selectedShips.length === 0 || !totalWeight) {
+            alert("Пожалуйста, заполните все поля.");
+            return;
+        }
+
+        $.ajax({
+            url: '{% url "markers:calculate_shipments" %}',
+            data: {
+                loading_port: loadingPort,
+                unloading_port: unloadingPort,
+                ships: selectedShips,
+                total_weight: totalWeight,
+            },
+            success: function (data) {
+                let resultHtml = '<h4>Результаты расчета</h4>';
+                resultHtml += `<p><strong>Общее количество рейсов</strong>: ${data.total_trips}</p>`;
+                resultHtml += `<p><strong>Общее время в пути</strong>: ${data.max_travel_time.toFixed(2)} часов</p>`;
+                data.shipments_info.forEach(info => {
+                    resultHtml += `
+                        <ul>
+                            <li><strong>Корабль</strong>: ${info.ship_name}</li>
+                            <li><strong>Макс. вес</strong>: ${info.max_weight} тонн</li>
+                            <li><strong>Крейсерская скорость</strong>: ${info.cruising_speed} км/ч</li>
+                            <li><strong>Количество рейсов</strong>: ${info.number_of_trips}</li>
+                            <li><strong>Перевезенный вес</strong>: ${info.weight_carried} тонн</li>
+                            <li><strong>Время в пути (в одну сторону)</strong>: ${info.travel_time.toFixed(2)} часов</li>
+                            <li><strong>Общее время в пути</strong>: ${info.total_travel_time.toFixed(2)} часов</li>
+                        </ul>
+                    `;
+                });
+                $('#shipment_result').html(resultHtml);
+            }
+        });
+    });
+
+    // Загрузка данных портов и кораблей для выбора
+    $.ajax({
+        url: '{% url "markers:geojson" %}',
+        success: function (data) {
+            data.features.forEach(feature => {
+                if (feature.properties.name2 === 'Порт') {
+                    $('#loading_port').append(new Option(feature.properties.name, feature.id));
+                    $('#unloading_port').append(new Option(feature.properties.name, feature.id));
+                }
+                if (feature.properties.name2 === 'Корабль') {
+                    $('#ships').append(`
+                        <label>
+                            <input type="checkbox" value="${feature.id}"/>
+                            ${feature.properties.name}
+                        </label>
+                    `);
+                }
+            });
+        }
+    });
+});
+</script>
+  </body>
+</html>

@@ -1,0 +1,241 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Создание груза{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'leaflet.css' %}">
+<style>
+  .cargo-container {
+    display: flex;
+    gap: 30px;
+    margin-top: 20px;
+    align-items: flex-start;
+  }
+
+  .form-panel {
+    flex: 1;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  }
+
+  .form-panel label {
+    display: block;
+    margin-top: 15px;
+    font-weight: bold;
+    color: #444;
+  }
+
+  .form-panel input,
+  .form-panel select,
+  .form-panel textarea,
+  .form-panel button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border: 1px solid #bbb;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .form-panel button {
+    margin-top: 20px;
+    background-color: #305080;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+  }
+
+  .form-panel button:hover {
+    background-color: #3f5c99;
+  }
+
+  #map {
+    height: 600px;
+    border: 2px solid #ccc;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  #info {
+    margin-top: 15px;
+    font-weight: bold;
+    color: #305080;
+  }
+
+  .map-button {
+    display: block;
+    width: 100%;
+    margin: 4px 0;
+    padding: 6px;
+    background: #305080;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .map-button:hover {
+    background-color: #3f5c99;
+  }
+
+  .map-panel {
+    flex: 2;
+  }
+
+  .back-button {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 16px;
+    background-color: #305080;
+    color: #fff;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+    text-align: center;
+    transition: background-color 0.2s ease;
+  }
+
+  .back-button:hover {
+    background-color: #3f5c99;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2>Создать новый груз</h2>
+
+<div class="cargo-container">
+  <!-- Форма -->
+  <div class="form-panel">
+    <form method="post">
+      {% csrf_token %}
+      <label>Название груза:</label> {{ form.name }}
+      <label>Тип груза:</label> {{ form.cargo_type }}
+      <label>Вес (тонны):</label> {{ form.weight }}
+      <label>Длина (м):</label> {{ form.length }}
+      <label>Ширина (м):</label> {{ form.width }}
+      <label>Высота (м):</label> {{ form.height }}
+      <label>Срочность:</label> {{ form.urgency }}
+      <label>Описание:</label> {{ form.description }}
+
+      <label>Порт отправления:</label> {{ form.origin_port }}
+      <label>Порт назначения:</label> {{ form.destination_port }}
+
+      <label>Дата отправки:</label> {{ form.departure_date }}
+
+      <label>Выбор рейса:</label>
+      <select name="voyage" id="voyageSelect">
+        <option value="">-- Сначала выберите порты и дату --</option>
+      </select>
+
+      <button type="submit">Сохранить</button>
+    </form>
+  </div>
+
+  <!-- Карта -->
+  <div class="map-panel">
+    <div id="map"></div>
+    <div id="info">Выберите порт отправления и назначения на карте.</div>
+    <a href="{% url 'cargo:cargo_list' %}" class="back-button">← Вернуться к списку грузов</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'leaflet-srcc.js' %}"></script>
+<script>
+  const map = L.map("map").setView([55.75, 37.61], 4);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  fetch("/api/ports/")
+    .then(res => res.json())
+    .then(data => {
+      L.geoJSON(data, {
+        pointToLayer: (feature, latlng) =>
+          L.circleMarker(latlng, {
+            radius: 6,
+            color: 'navy',
+            fillColor: 'navy',
+            fillOpacity: 0.8
+          }),
+        onEachFeature: (feature, layer) => {
+          const name = feature.properties.name;
+          const id = feature.id;
+          const popupContent = document.createElement("div");
+          popupContent.innerHTML = `<strong>${name}</strong><br>`;
+
+          const originBtn = document.createElement("button");
+          originBtn.className = "map-button";
+          originBtn.innerText = "Порт отправления";
+          originBtn.onclick = () => setPort(id, 'origin', name);
+
+          const destBtn = document.createElement("button");
+          destBtn.className = "map-button";
+          destBtn.innerText = "Порт назначения";
+          destBtn.onclick = () => setPort(id, 'destination', name);
+
+          popupContent.appendChild(originBtn);
+          popupContent.appendChild(destBtn);
+          layer.bindPopup(popupContent);
+
+          layer.on("mouseover", function () {
+            this.setStyle({ radius: 8, color: 'orange' });
+          });
+
+          layer.on("mouseout", function () {
+            this.setStyle({ radius: 6, color: 'navy' });
+          });
+
+          layer.on("click", function () {
+            layer.openPopup();
+          });
+        }
+      }).addTo(map);
+    });
+
+  function setPort(id, type, name) {
+    document.getElementById(`id_${type}_port`).value = id;
+    document.getElementById("info").innerText = `Выбран ${type === 'origin' ? 'порт отправления' : 'порт назначения'}: ${name}`;
+    loadVoyages();  // перезапрашиваем рейсы
+  }
+
+  async function loadVoyages() {
+    const origin = document.getElementById("id_origin_port").value;
+    const dest = document.getElementById("id_destination_port").value;
+    const date = document.getElementById("id_departure_date").value;
+    const voyageSelect = document.getElementById("voyageSelect");
+
+    if (!origin || !dest || !date) {
+      voyageSelect.innerHTML = `<option value="">-- Сначала выберите порты и дату --</option>`;
+      return;
+    }
+
+    const res = await fetch(`/cargo/api/available_voyages/?origin=${origin}&destination=${dest}&date=${date}`);
+    const voyages = await res.json();
+
+    voyageSelect.innerHTML = "";
+
+    if (voyages.length === 0) {
+      voyageSelect.innerHTML = `<option value="">Нет доступных рейсов</option>`;
+      return;
+    }
+
+    voyages.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = `#${v.id} | Маршрут ${v.route_id} | ${v.start_time} → ${v.arrival_time} | ${v.ship}`;
+      voyageSelect.appendChild(opt);
+    });
+  }
+
+  document.getElementById("id_origin_port").addEventListener("change", loadVoyages);
+  document.getElementById("id_destination_port").addEventListener("change", loadVoyages);
+  document.getElementById("id_departure_date").addEventListener("change", loadVoyages);
+</script>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Главная - Морские перевозки{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/home.css' %}">
+<style>
+  .feature-link {
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.3s ease, background-color 0.3s ease;
+  }
+
+  .feature-box {
+    background-color: #fafafa;
+    padding: 30px;
+    width: 300px;
+    border-radius: 16px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    text-align: center;
+  }
+
+  .feature-link:hover .feature-box {
+    transform: scale(1.05);
+    background-color: #f0f8ff;
+  }
+
+  .feature-box h3 {
+    margin-bottom: 14px;
+    font-size: 24px;
+  }
+
+  .feature-box p {
+    font-size: 18px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <section class="hero-section">
+    <div class="hero-content">
+      <h1>Добро пожаловать в систему управления морскими перевозками!</h1>
+      <p>Здесь вы можете управлять грузами, маршрутами и рейсами.</p>
+      <a href="/cargo/create/" class="btn">Перейти к регистрации груза</a>
+    </div>
+  </section>
+
+  <section class="features-section">
+    <h2>Возможности системы</h2>
+    <div class="features">
+      <a href="/markers/ships/" class="feature-link">
+        <div class="feature-box">
+          <h3>Управление судами</h3>
+          <p>Добавляйте, редактируйте и отслеживайте ваши корабли.</p>
+        </div>
+      </a>
+      <a href="/markers/ships/" class="feature-link">
+        <div class="feature-box">
+          <h3>Проектирование маршрутов</h3>
+          <p>Создавайте маршруты движения судов по морским точкам и портам.</p>
+        </div>
+      </a>
+      <a href="/cargo/list/" class="feature-link">
+        <div class="feature-box">
+          <h3>Отслеживание грузов</h3>
+          <p>Контролируйте статус и локацию грузов в режиме реального времени.</p>
+        </div>
+      </a>
+        <a href="/help/" class="help-link">
+    <div class="help-card">
+      <h3>🔹 Помощь пользователям</h3>
+      <p>Пошаговая инструкция по работе с системой для диспетчеров, логистов и менеджеров.</p>
+    </div>
+  </a>
+    </div>
+  </section>
+{% endblock %}
